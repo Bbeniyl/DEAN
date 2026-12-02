@@ -75,13 +75,27 @@ def _allowed(url: str, allowed_hosts: Iterable[str]) -> bool:
     return any(host == item.lower().rstrip(".") for item in allowed_hosts)
 
 
-def _fetch(url: str) -> bytes:
+class _AllowlistedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Permit redirects only when every destination remains explicitly approved."""
+
+    def __init__(self, allowed_hosts: Iterable[str]):
+        super().__init__()
+        self.allowed_hosts = tuple(allowed_hosts)
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _allowed(newurl, self.allowed_hosts):
+            raise ValueError("Feed redirect target is not HTTPS or is not allow-listed")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _fetch(url: str, *, allowed_hosts: Iterable[str]) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml"})
+    opener = urllib.request.build_opener(_AllowlistedRedirectHandler(allowed_hosts))
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             final_url = response.geturl()
-            if urllib.parse.urlparse(final_url).scheme != "https":
-                raise ValueError("Feed redirected away from HTTPS")
+            if not _allowed(final_url, allowed_hosts):
+                raise ValueError("Feed redirected to a host that is not allow-listed")
             data = response.read(MAX_BYTES + 1)
     except (urllib.error.URLError, socket.timeout) as exc:
         raise RuntimeError(f"Feed fetch failed: {exc}") from exc
@@ -124,7 +138,7 @@ def parse_feed(xml_bytes: bytes, *, feed_url: str, source_name: str = "") -> lis
 def read_feed(url: str, *, allowed_hosts: Iterable[str], source_name: str = "") -> list[dict]:
     if not _allowed(url, allowed_hosts):
         raise ValueError("Feed URL must be HTTPS and its host must be explicitly allow-listed")
-    return parse_feed(_fetch(url), feed_url=url, source_name=source_name)
+    return parse_feed(_fetch(url, allowed_hosts=allowed_hosts), feed_url=url, source_name=source_name)
 
 
 def deduplicate(records: Iterable[dict]) -> list[dict]:
