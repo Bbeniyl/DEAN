@@ -1,12 +1,19 @@
-"""Transparent, conservative scoring. Missing evidence lowers confidence."""
+"""Transparent, conservative scoring. Missing cost evidence never becomes zero."""
 from .models import DealCandidate
 
 
 def estimate_net_profit(candidate: DealCandidate) -> float | None:
-    if candidate.estimated_resale_value is None or candidate.asking_price is None:
+    """Return an estimate only when resale, asking price AND costs are known."""
+    if (
+        candidate.estimated_resale_value is None
+        or candidate.asking_price is None
+        or candidate.estimated_costs is None
+    ):
         return None
-    costs = candidate.estimated_costs or 0.0
-    return round(candidate.estimated_resale_value - candidate.asking_price - costs, 2)
+    return round(
+        candidate.estimated_resale_value - candidate.asking_price - candidate.estimated_costs,
+        2,
+    )
 
 
 def score_candidate(candidate: DealCandidate, confidence: float = 0.0) -> int:
