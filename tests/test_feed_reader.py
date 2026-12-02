@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from deal_hunter.feed_reader import deduplicate, parse_feed, read_feed, save_snapshot
+from deal_hunter.feed_reader import _AllowlistedRedirectHandler, deduplicate, parse_feed, read_feed, save_snapshot
 
 
 RSS = b"""<?xml version="1.0"?>
@@ -44,6 +44,21 @@ class FeedReaderTests(unittest.TestCase):
             read_feed("https://not-approved.example/rss", allowed_hosts=["approved.example"])
         with self.assertRaises(ValueError):
             read_feed("http://approved.example/rss", allowed_hosts=["approved.example"])
+
+
+    def test_redirect_handler_rejects_unapproved_hosts(self):
+        handler = _AllowlistedRedirectHandler(["approved.example"])
+        request = __import__("urllib.request", fromlist=["Request"]).Request("https://approved.example/feed")
+        with self.assertRaises(ValueError):
+            handler.redirect_request(request, None, 302, "Found", {}, "https://other.example/feed")
+        with self.assertRaises(ValueError):
+            handler.redirect_request(request, None, 302, "Found", {}, "http://approved.example/feed")
+
+    def test_redirect_handler_allows_approved_https_host(self):
+        handler = _AllowlistedRedirectHandler(["approved.example"])
+        request = __import__("urllib.request", fromlist=["Request"]).Request("https://approved.example/feed")
+        redirected = handler.redirect_request(request, None, 302, "Found", {}, "https://approved.example/new-feed")
+        self.assertEqual(redirected.full_url, "https://approved.example/new-feed")
 
     def test_snapshot_is_valid_json(self):
         with tempfile.TemporaryDirectory() as tmp:
