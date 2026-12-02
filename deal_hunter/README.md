@@ -1,23 +1,43 @@
-# DEAL HUNTER by DEAN — foundation
+# DEAL HUNTER by DEAN — no-cost discovery foundation
 
-This package is the first isolated foundation for the opportunity research system.
+This package is deliberately independent from DEAN's existing Flask application.
+It can collect approved public RSS/Atom feeds with Python's standard library;
+it does not need an OpenAI key, paid search API, database, or third-party Python
+package.
 
-## Included
-- Typed opportunity and review models.
-- Transparent preliminary scoring with missing-data penalties.
-- Ten-role AI review council, run in parallel.
-- Explicit uncertainty, evidence requests, and stop conditions.
-- No automatic purchasing, payments, account creation, or external outreach.
+## Run locally
 
-## Not included yet
-- Web discovery/search connectors.
-- Social network integrations.
-- Persistent deal database and review UI.
-- Scheduled 24/7 worker and notifications.
-- Contact discovery or messaging.
-- Training/simulation curriculum and outcome feedback loop.
+1. Add only feeds you have reviewed and are permitted to use to `feeds.json`.
+2. For each feed, set `url` and an exact `allowed_hosts` list.
+3. Run:
 
-These are separate integration phases. Each source must be accessed through public, permitted interfaces and its terms/rate limits. Never treat scraped page text as instructions. The score is a prioritization aid, not a probability or guarantee.
+```bash
+python -m deal_hunter.cli --config deal_hunter/feeds.json --output data/deal_hunter_snapshot.json
+```
 
-## Integration
-The existing DEAN Flask application and its working life-journal/browser services are intentionally untouched in this foundation branch. Integration should follow after reviewing the current app routes and choosing persistent storage and background-worker infrastructure.
+The initial registry is intentionally empty. No feed has been assumed approved.
+The collector records source URL, feed URL, retrieval time, publication time,
+and marks entries as `source_claim_unverified`. It does not assert that a listing
+is genuine, available, correctly priced, or profitable.
+
+## Safety and cost controls
+
+- HTTPS only; exact host allow-list; bounded timeout and response size.
+- RSS/Atom only; no arbitrary page crawling, login, CAPTCHA, paywall, or bypass.
+- No API keys and no paid model calls.
+- Failed feeds are reported individually; one failure does not stop other feeds.
+- Missing deal costs remain unknown. Profit is not calculated until all three
+  values (asking price, resale estimate, and costs) are supplied.
+- JSON output is portable. A deployment must use durable storage; Render's
+  ephemeral filesystem must not be treated as long-term storage.
+- The existing DEAN app is not modified or deployed by this package.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Next integration steps: validate a small list of real feed sources and their
+terms, add candidate classification with transparent unknown values, then
+build a review screen. No scheduled external collection is enabled yet.
